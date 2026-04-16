@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>App del Clima</title>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: linear-gradient(to bottom, #74ebd5, #ACB6E5);
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .container {
+      background: white;
+      padding: 2rem;
+      border-radius: 20px;
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      margin-bottom: 1rem;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+      margin-bottom: 1rem;
+      font-size: 16px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: #74ebd5;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #74ebd5;
+      color: #333;
+      font-size: 16px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #5cd1c0;
+    }
+
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    #result {
+      margin-top: 1.5rem;
+      transition: all 0.3s ease;
+    }
+
+    #result h3 {
+      margin-bottom: 0.5rem;
+    }
+
+    #result p {
+      font-size: 18px;
+      margin: 5px 0;
+    }
+
+    .error {
+      color: red;
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        padding: 1.5rem;
+      }
+
+      input, button {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <h1>🌤️ Clima</h1>
+
+    <input type="text" id="cityInput" placeholder="Ej: Bogotá, Madrid...">
+    <button id="searchBtn">Buscar</button>
+
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const input = document.getElementById('cityInput');
+    const button = document.getElementById('searchBtn');
+    const result = document.getElementById('result');
+
+    function validateCity(city) {
+      if (!city) return "Por favor escribe una ciudad";
+
+      const regex = /^[\p{L}\s]+$/u;
+      if (!regex.test(city)) return "Por favor ingresa un nombre de ciudad válido";
+
+      return null;
+    }
+
+    async function getCoordinates(city) {
+      const response = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${city}&count=1`
+      );
+
+      if (!response.ok) throw new Error("Error al obtener coordenadas");
+
+      const data = await response.json();
+
+      if (!data.results || data.results.length === 0) {
+        throw new Error("Ciudad no encontrada");
+      }
+
+      return data.results[0];
+    }
+
+    async function getWeather(latitude, longitude) {
+      const response = await fetch(
+        `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true`
+      );
+
+      if (!response.ok) throw new Error("Error al obtener el clima");
+
+      const data = await response.json();
+
+      if (!data.current_weather) {
+        throw new Error("Datos de clima no disponibles");
+      }
+
+      return data.current_weather;
+    }
+
+    button.addEventListener('click', async () => {
+      const city = input.value.trim();
+
+      const error = validateCity(city);
+      if (error) {
+        result.innerHTML = `<p class="error">${error}</p>`;
+        return;
+      }
+
+      result.textContent = "Cargando...";
+      button.disabled = true;
+
+      try {
+        const { latitude, longitude, name, country } = await getCoordinates(city);
+        const weather = await getWeather(latitude, longitude);
+
+        result.innerHTML = `
+          <h3>${name}, ${country}</h3>
+          <p>🌡️ Temperatura: ${weather.temperature}°C</p>
+          <p>💨 Viento: ${weather.windspeed} km/h</p>
+        `;
+      } catch (error) {
+        console.error(error);
+        result.innerHTML = `<p class="error">${error.message}</p>`;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+
+</body>
+</html>
